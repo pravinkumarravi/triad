@@ -187,13 +187,15 @@ Java_dev_triad_app_MainActivity_nativeAttachView(JNIEnv* env, jobject activity) 
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_dev_triad_app_MainActivity_nativeDetachView(JNIEnv* env, jobject) {
+Java_dev_triad_app_MainActivity_nativeDetachView(JNIEnv* env, jobject activity) {
     std::lock_guard<std::mutex> lock(g_view_mutex);
-    if (g_activity_ref) {
+    if (g_activity_ref && env->IsSameObject(g_activity_ref, activity)) {
         env->DeleteGlobalRef(g_activity_ref);
         g_activity_ref = nullptr;
+        LOGI("Activity view detached (runtime kept alive)");
+    } else {
+        LOGI("Ignoring stale detach from superseded Activity");
     }
-    LOGI("Activity view detached (runtime kept alive)");
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -212,6 +214,8 @@ Java_dev_triad_app_MainActivity_nativeStart(JNIEnv* env, jobject, jstring j_app_
     std::string data_dir(data_c ? data_c : "");
     if (app_c) env->ReleaseStringUTFChars(j_app_dir, app_c);
     if (data_c) env->ReleaseStringUTFChars(j_data_dir, data_c);
+
+    setenv("TRIAD_DATA_DIR", data_dir.c_str(), 1);
 
     g_state.engine = std::make_unique<triad::Engine>("https://app.example/");
     g_state.view = std::make_unique<AndroidView>();

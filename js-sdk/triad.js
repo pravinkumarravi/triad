@@ -73,7 +73,13 @@
     const el = document.querySelector(selector);
     if (el) {
       // Never insert bridge results as HTML.
-      el.textContent = value === null || value === undefined ? '' : String(value);
+      if (value === null || value === undefined) {
+        el.textContent = '';
+      } else if (typeof value === 'object') {
+        el.textContent = JSON.stringify(value, null, 2);
+      } else {
+        el.textContent = String(value);
+      }
     }
   }
 

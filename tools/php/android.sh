@@ -6,8 +6,11 @@ set -euo pipefail
 PHP_VERSION="8.5.14"
 PHP_TAG="php-${PHP_VERSION}"
 PHP_TARBALL_URL="https://github.com/php/php-src/archive/refs/tags/${PHP_TAG}.tar.gz"
+SQLITE_VERSION="3550000"
+SQLITE_URL="https://www.sqlite.org/2026/sqlite-amalgamation-${SQLITE_VERSION}.zip"
+SQLITE_SHA256="c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782"
 BUILD_ROOT="${BUILD_ROOT:-$HOME/triad-build}"
-ANDROID_API="${ANDROID_API:-26}"
+ANDROID_API="${ANDROID_API:-28}"
 NDK_HOME="${ANDROID_NDK_HOME:-$HOME/android-ndk-r28c}"
 OUT_DIR="${OUT_DIR:-$BUILD_ROOT/out/android}"
 JOBS="${JOBS:-$(nproc)}"
@@ -61,7 +64,29 @@ export ac_cv_header_resolv_h=no
 
 SRC_DIR="$BUILD_ROOT/php-src-${PHP_VERSION}"
 PREFIX="$OUT_DIR/${ABI}"
-mkdir -p "$BUILD_ROOT" "$PREFIX"
+SQLITE_SRC="$BUILD_ROOT/sqlite-amalgamation-${SQLITE_VERSION}"
+SQLITE_PREFIX="$BUILD_ROOT/sqlite-android-${ABI}"
+mkdir -p "$BUILD_ROOT" "$PREFIX" "$SQLITE_PREFIX/include" "$SQLITE_PREFIX/lib"
+
+# Download, verify, and cross-compile SQLite3 amalgamation as static library
+SQLITE_ZIP="$BUILD_ROOT/sqlite-amalgamation-${SQLITE_VERSION}.zip"
+if [[ ! -f "$SQLITE_ZIP" ]]; then
+  echo "Downloading SQLite3 amalgamation ${SQLITE_VERSION}..."
+  curl -fSL "$SQLITE_URL" -o "$SQLITE_ZIP"
+fi
+echo "${SQLITE_SHA256}  ${SQLITE_ZIP}" | sha256sum -c -
+if [[ ! -d "$SQLITE_SRC" ]]; then
+  unzip -q "$SQLITE_ZIP" -d "$BUILD_ROOT"
+fi
+echo "Cross-compiling static libsqlite3.a for ${ABI}..."
+"$CC" -O2 -fPIC -DSQLITE_THREADSAFE=1 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_JSON1 \
+  -c "$SQLITE_SRC/sqlite3.c" -o "$SQLITE_PREFIX/sqlite3.o"
+"$AR" rcs "$SQLITE_PREFIX/lib/libsqlite3.a" "$SQLITE_PREFIX/sqlite3.o"
+cp "$SQLITE_SRC/sqlite3.h" "$SQLITE_SRC/sqlite3ext.h" "$SQLITE_PREFIX/include/"
+export SQLITE_CFLAGS="-I${SQLITE_PREFIX}/include"
+export SQLITE_LIBS="-L${SQLITE_PREFIX}/lib -lsqlite3"
+export CPPFLAGS="-I${SQLITE_PREFIX}/include"
+export LDFLAGS="$PAGE_ALIGN_LDFLAGS -L${SQLITE_PREFIX}/lib"
 
 if [[ ! -d "$SRC_DIR" ]]; then
   echo "Downloading ${PHP_TAG} into ${BUILD_ROOT}..."
@@ -106,8 +131,9 @@ pushd "$WORK_DIR" >/dev/null
   --enable-tokenizer \
   --enable-mbstring \
   --disable-mbregex \
-  --without-sqlite3 \
-  --without-pdo-sqlite \
+  --with-sqlite3 \
+  --enable-pdo \
+  --with-pdo-sqlite \
   --enable-static=no \
   --enable-shared=yes
 
