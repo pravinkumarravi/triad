@@ -71,6 +71,7 @@ pushd "$WORK_DIR" >/dev/null
   --disable-phpdbg \
   --disable-zts \
   --disable-opcache-jit \
+  --without-pcre-jit \
   --disable-posix \
   --disable-pcntl \
   --without-iconv \
