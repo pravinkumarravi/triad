@@ -48,7 +48,7 @@ void write_file(const std::filesystem::path& p, const std::string& content) {
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     auto tmp = std::filesystem::temp_directory_path() / "triad_phase3_test";
     std::filesystem::remove_all(tmp);
     auto app_dir = tmp / "app";
@@ -76,7 +76,10 @@ $view->run();
 )PHP");
 
     _putenv_s("TRIAD_DATA_DIR", data_dir.string().c_str());
-    _putenv_s("TRIAD_PHP_EXT_DIR", "D:/phpnative/.cache/php-win/runtime/ext");
+    auto ext_dir = (argc > 0 && argv[0] ? std::filesystem::absolute(argv[0]).parent_path() : std::filesystem::current_path()) / "ext";
+    if (!std::getenv("TRIAD_PHP_EXT_DIR")) {
+        _putenv_s("TRIAD_PHP_EXT_DIR", ext_dir.string().c_str());
+    }
 
     triad::Engine engine("https://app.example/");
     HeadlessView view;

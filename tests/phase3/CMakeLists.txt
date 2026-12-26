@@ -36,5 +36,12 @@ if(WIN32)
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${PHP_ROOT}/runtime/php8.dll"
             "$<TARGET_FILE_DIR:triad_phase3_test>/php8.dll"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:triad_phase3_test>/ext"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${PHP_ROOT}/runtime/ext/php_sqlite3.dll"
+            "$<TARGET_FILE_DIR:triad_phase3_test>/ext/php_sqlite3.dll"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${PHP_ROOT}/runtime/ext/php_pdo_sqlite.dll"
+            "$<TARGET_FILE_DIR:triad_phase3_test>/ext/php_pdo_sqlite.dll"
     )
 endif()
