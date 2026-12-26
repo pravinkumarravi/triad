@@ -10,16 +10,15 @@ target_include_directories(triad_php PUBLIC
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
 )
 
-target_include_directories(triad_php PRIVATE
-    "${PHP_DEVEL_DIR}/include"
-    "${PHP_DEVEL_DIR}/include/main"
-    "${PHP_DEVEL_DIR}/include/Zend"
-    "${PHP_DEVEL_DIR}/include/TSRM"
-    "${PHP_DEVEL_DIR}/include/ext"
-    "${PHP_DEVEL_DIR}/include/sapi/embed"
-)
-
 if(WIN32)
+    target_include_directories(triad_php PRIVATE
+        "${PHP_DEVEL_DIR}/include"
+        "${PHP_DEVEL_DIR}/include/main"
+        "${PHP_DEVEL_DIR}/include/Zend"
+        "${PHP_DEVEL_DIR}/include/TSRM"
+        "${PHP_DEVEL_DIR}/include/ext"
+        "${PHP_DEVEL_DIR}/include/sapi/embed"
+    )
     target_compile_definitions(triad_php PRIVATE
         ZEND_WIN32=1
         PHP_WIN32=1
@@ -35,5 +34,23 @@ if(WIN32)
         "${PHP_RUNTIME_DIR}/php8embed.lib"
         "${PHP_DEVEL_DIR}/lib/php8.lib"
         ws2_32
+    )
+elseif(ANDROID)
+    set(PHP_ANDROID_DIR "${CMAKE_SOURCE_DIR}/.cache/php-android/${ANDROID_ABI}" CACHE PATH "Prebuilt Android libphp prefix")
+    target_include_directories(triad_php PRIVATE
+        "${PHP_ANDROID_DIR}/include/php"
+        "${PHP_ANDROID_DIR}/include/php/main"
+        "${PHP_ANDROID_DIR}/include/php/Zend"
+        "${PHP_ANDROID_DIR}/include/php/TSRM"
+        "${PHP_ANDROID_DIR}/include/php/ext"
+        "${PHP_ANDROID_DIR}/include/php/sapi/embed"
+    )
+    add_library(php_prebuilt SHARED IMPORTED GLOBAL)
+    set_target_properties(php_prebuilt PROPERTIES IMPORTED_LOCATION "${PHP_ANDROID_DIR}/lib/libphp.so")
+    target_link_libraries(triad_php PUBLIC
+        triad_core
+        php_prebuilt
+        android
+        log
     )
 endif()
