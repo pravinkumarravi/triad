@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Triad Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 2rem; background: #0f172a; color: #f8fafc; }
+    button { padding: 0.6rem 1.2rem; font-size: 1rem; border: 0; border-radius: 6px; background: #38bdf8; color: #0f172a; cursor: pointer; font-weight: 600; }
+    button:hover { background: #7dd3fc; }
+    #out { margin-top: 1.5rem; padding: 1rem; background: #1e293b; border-radius: 6px; min-height: 1.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Triad — Phase 1 Windows Vertical Slice</h1>
+  <p>Clicking the button routes: <code>UI &rarr; C++ core &rarr; QuickJS router &rarr; PHP &rarr; QuickJS &rarr; UI</code></p>
+  <button data-call="php.greet" data-args='{"name":"Asha"}' data-into="#out">Greet</button>
+  <p id="out">Waiting for click...</p>
+</body>
+</html>

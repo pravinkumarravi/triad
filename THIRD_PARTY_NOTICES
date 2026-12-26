@@ -2,7 +2,7 @@
 
 This project (Triad) is licensed under the MIT License. See `LICENSE`.
 
-## Planned / Pinned Components
+## Pinned Dependencies
 
 ### PHP (php-src) 8.5.14
 - **Source:** https://github.com/php/php-src
@@ -10,8 +10,21 @@ This project (Triad) is licensed under the MIT License. See `LICENSE`.
 - **Naming audit:** Pending check of PHP License 3.01 terms on naming. "PHP" is kept out of product, package, and CLI names (`triad/triad`, `triad`).
 - **LGPL/GPL audit flag:** `ext/mbstring` bundles **libmbfl** (LGPL-2.1). Static linking with `libmbfl` must be reviewed for LGPL compliance (or `mbstring` must be excluded / dynamically linked) prior to public release. `mbregex` (Oniguruma) is excluded in v1.
 
+### quickjs-ng v0.19.0
+- **Source:** https://github.com/quickjs-ng/quickjs (`1be9d97be830a174ac53ff64fa3d819d264c62df`)
+- **License:** MIT
+
+### libuv v1.53.0
+- **Source:** https://github.com/libuv/libuv (`840404ce8ba7cc0204be52389a6cfff9f2c90fb6`)
+- **License:** MIT
+
+### webview/webview 0.12.0 (Windows only)
+- **Source:** https://github.com/webview/webview (`3ab4b5d722438fc8a13e6ca830c5e2372d19a01d`)
+- **License:** MIT
+
+### nlohmann/json v3.12.0
+- **Source:** https://github.com/nlohmann/json (`55f93686c01528224f448c19128836e7df245f72`)
+- **License:** MIT
+
 ### SQLite (bundled with PHP `sqlite3` / `pdo_sqlite`)
 - **License:** Public Domain
-
----
-*Phase 1 will add entries for `quickjs-ng`, `libuv`, `webview/webview`, and the chosen C++ JSON library.*

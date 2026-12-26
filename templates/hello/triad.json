@@ -1,0 +1,7 @@
+{
+  "name": "hello",
+  "title": "Triad Demo",
+  "entry": "app/main.php",
+  "public": "app/public",
+  "plugins": []
+}

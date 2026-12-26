@@ -17,11 +17,41 @@
         "url": "https://windows.php.net/downloads/releases/php-devel-pack-8.5.14-nts-Win32-vs17-x64.zip",
         "sha256": "cc000cf49743fb548661a0a837bb21be41004a14c94ac84171db53831994c9a2"
       },
+      "android_x86_64_libphp_sha256": "4a884e3ef20385670bf8146509ee7cff8023040e740c5f8101b047c51cb4fa88",
+      "ios_sim_arm64_libphp_sha256": "790250a8ea959c0bbc2767cf5350a21ef45c7a4b6eca9d025208ade275f1e337",
       "license": "PHP-3.01",
       "license_notes": "Flag: ext/mbstring bundles libmbfl (LGPL-2.1). Oniguruma is disabled for v1 (no mbregex). Static linking of LGPL code requires compliance review before public release."
     }
   },
   "submodules": {
-    "note": "Phase 1 submodules (quickjs-ng, libuv, webview, json) will be added and pinned to exact tags/SHAs at Phase 1 start."
+    "quickjs-ng": {
+      "path": "third_party/quickjs-ng",
+      "url": "https://github.com/quickjs-ng/quickjs.git",
+      "tag": "v0.19.0",
+      "commit": "1be9d97be830a174ac53ff64fa3d819d264c62df",
+      "license": "MIT"
+    },
+    "libuv": {
+      "path": "third_party/libuv",
+      "url": "https://github.com/libuv/libuv.git",
+      "tag": "v1.53.0",
+      "commit": "840404ce8ba7cc0204be52389a6cfff9f2c90fb6",
+      "license": "MIT"
+    },
+    "webview": {
+      "path": "third_party/webview",
+      "url": "https://github.com/webview/webview.git",
+      "tag": "0.12.0",
+      "commit": "3ab4b5d722438fc8a13e6ca830c5e2372d19a01d",
+      "license": "MIT",
+      "platforms": ["windows"]
+    },
+    "nlohmann-json": {
+      "path": "third_party/nlohmann-json",
+      "url": "https://github.com/nlohmann/json.git",
+      "tag": "v3.12.0",
+      "commit": "55f93686c01528224f448c19128836e7df245f72",
+      "license": "MIT"
+    }
   }
 }
