@@ -18,7 +18,7 @@
         "sha256": "cc000cf49743fb548661a0a837bb21be41004a14c94ac84171db53831994c9a2"
       },
       "android_x86_64_libphp_sha256": "6ed9b0235facffe22ee8b366c0725e630b5584d4bf469a020a48ed58ee248e71",
-      "android_arm64_v8a_libphp_sha256": "037e6c43c35a5b3d23950320df27c55e52bb40caa84690676f77fc8a708bf673",
+      "android_arm64_v8a_libphp_sha256": "a4c15268277cb738e3aace003b6889aaddeb9e9ddd7f65df3cad939245f0490f",
       "ios_sim_arm64_libphp_sha256": "790250a8ea959c0bbc2767cf5350a21ef45c7a4b6eca9d025208ade275f1e337",
       "license": "PHP-3.01",
       "license_notes": "Flag: ext/mbstring bundles libmbfl (LGPL-2.1). Oniguruma is disabled for v1 (no mbregex). Static linking of LGPL code requires compliance review before public release."
