@@ -1,14 +1,26 @@
 # Third-Party Notices
 
-This project (Triad) is licensed under the MIT License. See `LICENSE`.
+This project (Triad) is licensed under the MIT License. See [LICENSE](LICENSE).
+
+> **Required PHP Attribution (PHP License 3.01, Clause 6):**
+> This product includes PHP software, freely available from `<http://www.php.net/software/>`.
+>
+> PHP includes the Zend Engine, freely available at `<http://www.zend.com>`.
+
+---
 
 ## Pinned Dependencies
 
-### PHP (php-src) 8.5.14
-- **Source:** https://github.com/php/php-src
+### PHP (`php-src`) 8.5.14
+- **Source:** https://github.com/php/php-src (`php-8.5.14`)
 - **License:** PHP License 3.01 (https://www.php.net/license/3_01.txt)
-- **Naming audit:** Pending check of PHP License 3.01 terms on naming. "PHP" is kept out of product, package, and CLI names (`triad/triad`, `triad`).
-- **LGPL/GPL audit flag:** `ext/mbstring` bundles **libmbfl** (LGPL-2.1). Static linking with `libmbfl` must be reviewed for LGPL compliance (or `mbstring` must be excluded / dynamically linked) prior to public release. `mbregex` (Oniguruma) is excluded in v1.
+- **Naming compliance (Clauses 3 & 4):** Verified against `php-src-8.5.14/LICENSE`. `"PHP"` is excluded from the product name (`Triad`), Composer package (`triad/triad`), and CLI (`triad`).
+- **LGPL-2.1 compliance (`ext/mbstring` / `libmbfl`):**
+  - `php-src-8.5.14/ext/mbstring/libmbfl/LICENSE` is **GNU Lesser General Public License v2.1** (forked into `php-src` since 2017; `https://github.com/php/php-src/tree/php-8.5.14/ext/mbstring/libmbfl`).
+  - **Windows (`tools/package/windows.ps1`):** `php_mbstring.dll` is **not** shipped in `triad-windows-x64.zip`. (If enabled later, it ships as a separate dynamically linked DLL.)
+  - **Android (`tools/php/android.sh`):** Enabled with `--enable-mbstring --disable-mbregex` inside the dynamically linked shared library **`libphp.so`**. Under LGPL-2.1 §6, dynamic linking keeps `libmbfl` replaceable independently of app code. Full `php-src` / `libmbfl` source corresponding to tag `php-8.5.14` is available at https://github.com/php/php-src/tree/php-8.5.14/ext/mbstring/libmbfl (and in the exact build recipe in `tools/php/android.sh`).
+  - **iOS (`tools/php/ios.sh`):** `mbstring` is **disabled** (`--disable-all`, no `--enable-mbstring`). `libmbfl` is **not** statically linked into `libphp.a`, avoiding LGPL-2.1 static relinking constraints on iOS.
+  - **Oniguruma (`mbregex`):** Excluded on all platforms (`--disable-mbregex` on Android, omitted on iOS and Windows).
 
 ### quickjs-ng v0.19.0
 - **Source:** https://github.com/quickjs-ng/quickjs (`1be9d97be830a174ac53ff64fa3d819d264c62df`)
@@ -26,11 +38,22 @@ This project (Triad) is licensed under the MIT License. See `LICENSE`.
 - **Source:** https://github.com/nlohmann/json (`55f93686c01528224f448c19128836e7df245f72`)
 - **License:** MIT
 
-### SQLite (bundled with PHP `sqlite3` / `pdo_sqlite`)
+### SQLite 3.55.0 (amalgamation & bundled with PHP `sqlite3` / `pdo_sqlite`)
+- **Source:** https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip
+- **SHA-256:** `c3408626159420e3096ff78825648787eb92e3e1250ecbae1ea096cfeb1fd782`
 - **License:** Public Domain
 
-### uriparser (bundled with PHP 8.5 `ext/uri`)
-- **License:** BSD-3-Clause
-
-### lexbor (bundled with PHP 8.5)
+### AndroidX WebKit (`androidx.webkit:webkit:1.12.1`) (Android only)
+- **Source:** https://developer.android.com/jetpack/androidx/releases/webkit
 - **License:** Apache-2.0
+
+### Libraries Bundled Inside PHP 8.5.14
+- **libmbfl** (`ext/mbstring/libmbfl`) — **LGPL-2.1** (Android shared `libphp.so` only; excluded on Windows package and iOS static `libphp.a`). See LGPL-2.1 notice above.
+- **PCRE2** (`ext/pcre/pcre2lib`) — **BSD-3-Clause** (JIT disabled on mobile: `--without-pcre-jit` on iOS).
+- **uriparser** (`ext/uri/uriparser`) — **BSD-3-Clause**.
+- **lexbor** (`ext/lexbor`) — **Apache-2.0**.
+
+---
+
+## GNU LGPL v2.1 Summary (for `libmbfl` on Android)
+Where `libmbfl` is distributed inside Android `libphp.so`, it is licensed under the GNU Lesser General Public License version 2.1 (see `php-src-8.5.14/ext/mbstring/libmbfl/LICENSE`, or https://www.gnu.org/licenses/old-licenses/lgpl-2.1.txt). Triad links `libmbfl` dynamically via `libphp.so` (never statically into `libtriad_android.so` or iOS `libphp.a`) and provides the exact build script (`tools/php/android.sh`) and pinned upstream tag (`php-8.5.14`) so users can rebuild or replace `libphp.so` with a modified `libmbfl`.
