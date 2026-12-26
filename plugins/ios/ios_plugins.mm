@@ -125,15 +125,81 @@ public:
 };
 
 // 4. filePicker
+@interface TriadDocumentPickerDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
+@property (nonatomic, copy) void (^completion)(NSString* _Nullable path, BOOL cancelled);
+@end
+
+static NSMutableSet<TriadDocumentPickerDelegate*>* g_active_pickers = nil;
+
+@implementation TriadDocumentPickerDelegate {
+    BOOL _finished;
+}
+
+- (void)finishWithPath:(NSString* _Nullable)path cancelled:(BOOL)cancelled {
+    if (_finished) return;
+    _finished = YES;
+    void (^cb)(NSString* _Nullable, BOOL) = self.completion;
+    self.completion = nil;
+    if (g_active_pickers) {
+        [g_active_pickers removeObject:self];
+    }
+    if (cb) {
+        cb(path, cancelled);
+    }
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
+    NSURL* first = urls.firstObject;
+    [self finishWithPath:first ? first.path : nil cancelled:(first == nil)];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+    [self finishWithPath:nil cancelled:YES];
+}
+
+- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
+    [self finishWithPath:nil cancelled:YES];
+}
+
+@end
+
 class FilePickerPlugin final : public IPlugin {
 public:
     std::string name() const override { return "filePicker"; }
-    void invoke(const std::string& method, const json&, PluginCallback cb) override {
+    void invoke(const std::string& method, const json& args, PluginCallback cb) override {
         if (method != "open") {
             cb(nullptr, json{{"code", "UNKNOWN_METHOD"}, {"message", "filePicker." + method}});
             return;
         }
-        cb(nullptr, json{{"code", "UNIMPLEMENTED_IOS_DELEGATE"}, {"message", "UIDocumentPickerViewController delegate not yet wired"}});
+        std::string type = args.value("type", "all");
+        PluginCallback cb_copy = std::move(cb);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIViewController* vc = top_view_controller();
+            if (!vc) {
+                cb_copy(nullptr, json{{"code", "NO_VIEW_CONTROLLER"}, {"message", "No active UIViewController"}});
+                return;
+            }
+            NSArray<UTType*>* types = (type == "image") ? @[UTTypeImage] : @[UTTypeItem];
+            UIDocumentPickerViewController* picker =
+                [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:types asCopy:YES];
+            picker.allowsMultipleSelection = NO;
+
+            TriadDocumentPickerDelegate* delegate = [[TriadDocumentPickerDelegate alloc] init];
+            if (!g_active_pickers) {
+                g_active_pickers = [[NSMutableSet alloc] init];
+            }
+            [g_active_pickers addObject:delegate];
+            delegate.completion = ^(NSString* _Nullable path, BOOL cancelled) {
+                if (cancelled || !path) {
+                    cb_copy(json{{"cancelled", true}, {"path", nullptr}}, nullptr);
+                } else {
+                    cb_copy(json{{"cancelled", false}, {"path", std::string(path.UTF8String ?: "")}}, nullptr);
+                }
+            };
+            picker.delegate = delegate;
+            picker.presentationController.delegate = delegate;
+            [vc presentViewController:picker animated:YES completion:nil];
+        });
     }
 };
 

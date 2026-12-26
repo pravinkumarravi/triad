@@ -1,6 +1,8 @@
 #import "TriadBridge.h"
 
 #include <atomic>
+#include <cstdlib>
+#include <cstring>
 #include <memory>
 #include <string>
 
@@ -152,6 +154,9 @@ private:
         TriadBridgeController* strong = weakSelf;
         if (strong && strong->_view) {
             std::string payload = triad::message_to_json(m).dump();
+            if (m.id == "smoke_php_greet" || m.id == "smoke_device_info") {
+                NSLog(@"[TriadIOS] SMOKE_REPLY id=%s payload=%s", m.id.c_str(), payload.c_str());
+            }
             strong->_view->eval("window.__triadOnMessage && window.__triadOnMessage(" + payload + ");");
         }
     });
@@ -253,6 +258,30 @@ decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
     }
     [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
     decisionHandler(WKNavigationActionPolicyCancel);
+}
+
+- (void)webView:(WKWebView*)webView didFinishNavigation:(WKNavigation*)navigation {
+    const char* smokeEnv = getenv("TRIAD_SMOKE_TEST");
+    if (!smokeEnv || strcmp(smokeEnv, "1") != 0) return;
+    if (!_engine) return;
+
+    triad::Message greet;
+    greet.id = "smoke_php_greet";
+    greet.from = triad::Endpoint::Ui;
+    greet.to = triad::Endpoint::Runtime;
+    greet.kind = triad::MessageKind::Request;
+    greet.method = "php.greet";
+    greet.payload = triad::json{{"name", "iOS-CI"}};
+    _engine->post_to_runtime(std::move(greet));
+
+    triad::Message dev;
+    dev.id = "smoke_device_info";
+    dev.from = triad::Endpoint::Ui;
+    dev.to = triad::Endpoint::Runtime;
+    dev.kind = triad::MessageKind::Request;
+    dev.method = "device.deviceInfo.get";
+    dev.payload = triad::json::object();
+    _engine->post_to_runtime(std::move(dev));
 }
 
 @end

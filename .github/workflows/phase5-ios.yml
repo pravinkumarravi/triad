@@ -85,8 +85,12 @@ jobs:
           xcrun simctl bootstatus "$SIM_UDID" -b
           APP_PATH="$PWD/build/ios-app/Build/Products/Debug-iphonesimulator/TriadDemo.app"
           xcrun simctl install "$SIM_UDID" "$APP_PATH"
-          xcrun simctl launch "$SIM_UDID" dev.triad.demo | tee build/ios-launch.log
-          sleep 5
+          SIMCTL_CHILD_TRIAD_SMOKE_TEST=1 xcrun simctl launch "$SIM_UDID" dev.triad.demo | tee build/ios-launch.log
+          sleep 6
+          xcrun simctl spawn "$SIM_UDID" log show --last 2m --style compact --predicate 'process == "TriadDemo"' > build/ios-sim-console.log 2>&1 || true
+          cat build/ios-sim-console.log | grep -E 'TriadIOS|SMOKE_REPLY' || true
+          grep -q 'smoke_php_greet' build/ios-sim-console.log
+          grep -q 'smoke_device_info' build/ios-sim-console.log
           xcrun simctl io "$SIM_UDID" screenshot build/ios-simulator.png
           xcrun simctl shutdown "$SIM_UDID" || true
 
@@ -98,5 +102,6 @@ jobs:
           path: |
             build/ios-sim-arm64/platform/ios/libtriad_ios.a
             build/ios-launch.log
+            build/ios-sim-console.log
             build/ios-simulator.png
             build-ios/out/sim-arm64/lib/libphp.a.sha256
