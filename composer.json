@@ -1,0 +1,18 @@
+{
+    "name": "triad/triad",
+    "description": "Open-source cross-platform desktop and mobile app framework powered by PHP, QuickJS-NG, and system WebViews.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "Triad\\Cli\\": "cli/src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

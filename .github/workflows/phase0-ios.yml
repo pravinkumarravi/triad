@@ -1,0 +1,90 @@
+name: Phase 0 — iOS libphp Feasibility
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/php/ios.sh'
+      - 'tests/feasibility/ios/**'
+      - '.github/workflows/phase0-ios.yml'
+      - 'deps.lock'
+
+jobs:
+  ios-simulator-smoke:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install build dependencies
+        run: brew install autoconf automake libtool bison re2c pkg-config
+
+      - name: Cache iOS sim-arm64 libphp
+        id: cache-libphp
+        uses: actions/cache@v4
+        with:
+          path: build-ios/out/sim-arm64
+          key: libphp-ios-sim-arm64-${{ hashFiles('deps.lock', 'tools/php/ios.sh') }}
+
+      - name: Build static libphp for iOS simulator (arm64)
+        if: steps.cache-libphp.outputs.cache-hit != 'true'
+        run: |
+          chmod +x tools/php/ios.sh
+          PATH="/opt/homebrew/opt/bison/bin:$PATH" bash tools/php/ios.sh sim-arm64
+
+      - name: Build minimal C++ iOS simulator probe
+        run: |
+          set -euo pipefail
+          SDK_PATH="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          PREFIX="$PWD/build-ios/out/sim-arm64"
+          mkdir -p build-ios/probe
+          xcrun --sdk iphonesimulator clang++ -std=c++17 -arch arm64 \
+            -isysroot "$SDK_PATH" -mios-simulator-version-min=16.0 \
+            -I"$PREFIX/include/php" \
+            -I"$PREFIX/include/php/main" \
+            -I"$PREFIX/include/php/Zend" \
+            -I"$PREFIX/include/php/TSRM" \
+            -I"$PREFIX/include/php/ext" \
+            -I"$PREFIX/include/php/sapi/embed" \
+            tests/feasibility/ios/main.cpp \
+            "$PREFIX/lib/libphp.a" \
+            -lm -ldl -lresolv -liconv \
+            -o build-ios/probe/php_ios_probe
+          codesign --force --sign - build-ios/probe/php_ios_probe
+          file build-ios/probe/php_ios_probe
+
+      - name: Boot iOS simulator and run probe
+        run: |
+          set -euo pipefail
+          SIM_UDID="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          data = json.load(sys.stdin)['devices']
+          for rt, devs in sorted(data.items(), reverse=True):
+              if 'iOS' not in rt:
+                  continue
+              for d in devs:
+                  if d.get('isAvailable') and 'iPhone' in d.get('name', ''):
+                      print(d['udid'])
+                      sys.exit(0)
+          sys.exit(1)
+          ")"
+          echo "Using simulator UDID: $SIM_UDID"
+          xcrun simctl boot "$SIM_UDID" || true
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          xcrun simctl spawn "$SIM_UDID" "$PWD/build-ios/probe/php_ios_probe" | tee build-ios/simulator.log
+          xcrun simctl io "$SIM_UDID" screenshot build-ios/simulator.png || true
+          xcrun simctl shutdown "$SIM_UDID" || true
+
+      - name: Upload build logs, checksums, and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: phase0-ios-sim-artifacts
+          path: |
+            build-ios/simulator.log
+            build-ios/simulator.png
+            build-ios/out/sim-arm64/lib/libphp.a.sha256
+            build-ios/work-sim-arm64/config.log

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "dependencies": {
+    "php": {
+      "version": "8.5.14",
+      "tag": "php-8.5.14",
+      "source_url": "https://github.com/php/php-src.git",
+      "windows_source_zip": {
+        "url": "https://windows.php.net/downloads/releases/php-8.5.14-src.zip",
+        "sha256": "5a742d5e97a49b2f8bf72c89583c283cc13dcb86f2a0ce42a716501cea82dd2d"
+      },
+      "windows_nts_x64": {
+        "url": "https://windows.php.net/downloads/releases/php-8.5.14-nts-Win32-vs17-x64.zip",
+        "sha256": "4cebe0d74f4945e2713062466d5d7cd32c50868ea38bc5606fe95360d582d8ae"
+      },
+      "windows_devel_pack_nts_x64": {
+        "url": "https://windows.php.net/downloads/releases/php-devel-pack-8.5.14-nts-Win32-vs17-x64.zip",
+        "sha256": "cc000cf49743fb548661a0a837bb21be41004a14c94ac84171db53831994c9a2"
+      },
+      "license": "PHP-3.01",
+      "license_notes": "Flag: ext/mbstring bundles libmbfl (LGPL-2.1). Oniguruma is disabled for v1 (no mbregex). Static linking of LGPL code requires compliance review before public release."
+    }
+  },
+  "submodules": {
+    "note": "Phase 1 submodules (quickjs-ng, libuv, webview, json) will be added and pinned to exact tags/SHAs at Phase 1 start."
+  }
+}

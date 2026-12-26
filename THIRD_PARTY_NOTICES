@@ -1,0 +1,17 @@
+# Third-Party Notices
+
+This project (Triad) is licensed under the MIT License. See `LICENSE`.
+
+## Planned / Pinned Components
+
+### PHP (php-src) 8.5.14
+- **Source:** https://github.com/php/php-src
+- **License:** PHP License 3.01 (https://www.php.net/license/3_01.txt)
+- **Naming audit:** Pending check of PHP License 3.01 terms on naming. "PHP" is kept out of product, package, and CLI names (`triad/triad`, `triad`).
+- **LGPL/GPL audit flag:** `ext/mbstring` bundles **libmbfl** (LGPL-2.1). Static linking with `libmbfl` must be reviewed for LGPL compliance (or `mbstring` must be excluded / dynamically linked) prior to public release. `mbregex` (Oniguruma) is excluded in v1.
+
+### SQLite (bundled with PHP `sqlite3` / `pdo_sqlite`)
+- **License:** Public Domain
+
+---
+*Phase 1 will add entries for `quickjs-ng`, `libuv`, `webview/webview`, and the chosen C++ JSON library.*

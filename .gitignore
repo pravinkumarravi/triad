@@ -1,0 +1,47 @@
+# Build artifacts & local caches
+/build/
+/.cache/
+/vendor/
+/dist/
+/out/
+*.obj
+*.lib
+*.dll
+*.pdb
+*.exe
+*.so
+*.dylib
+*.a
+*.xcframework
+
+# Android / Gradle
+/tests/feasibility/android/.gradle/
+/tests/feasibility/android/build/
+/tests/feasibility/android/app/build/
+/tests/feasibility/android/local.properties
+/platform/android/.gradle/
+/platform/android/build/
+/platform/android/local.properties
+
+# iOS / Xcode
+*.xcodeproj/xcuserdata/
+*.xcworkspace/xcuserdata/
+DerivedData/
+
+# Secrets & signing keys (never commit)
+*.p12
+*.p8
+*.cer
+*.mobileprovision
+*.jks
+*.keystore
+*.pem
+*.key
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
