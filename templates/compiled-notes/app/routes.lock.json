@@ -1,0 +1,21 @@
+{
+    "schema": 1,
+    "generatedBy": "triad compile",
+    "routes": {
+        "php.addNote": {
+            "kind": "action",
+            "handler": "addNote",
+            "params": [
+                {
+                    "name": "body",
+                    "type": "string"
+                }
+            ]
+        },
+        "php.notes": {
+            "kind": "state",
+            "handler": "listNotes",
+            "params": []
+        }
+    }
+}

@@ -21,6 +21,7 @@ final class Application
             'version', '--version', '-V' => $this->cmdVersion(),
             'doctor' => $this->cmdDoctor(),
             'new' => $this->cmdNew($args),
+            'compile' => $this->cmdCompile($args),
             'dev' => $this->cmdDev($args),
             'build' => $this->cmdBuild($args),
             'help', '--help', '-h' => $this->cmdHelp(),
@@ -41,6 +42,7 @@ Triad CLI v{$this->versionString()} — cross-platform PHP + QuickJS app framewo
 
 Usage:
   triad new <name> [--template=hello|notes]   Create a new app project
+  triad compile [app-dir]                     Compile app/pages/*.php into HTML/JS/routes.lock.json/main.php
   triad doctor                                Check required build tools
   triad dev [app-dir]                         Run app on Windows host
   triad build <windows|android|ios> [app-dir] Build or generate CI workflow
@@ -135,6 +137,25 @@ TXT;
 
         $this->copyDir($src, $dst);
         echo "Created Triad app '{$name}' from template '{$template}' at {$dst}\n";
+        return 0;
+    }
+
+    /** @param list<string> $args */
+    private function cmdCompile(array $args): int
+    {
+        $appDir = $args[0] ?? (getcwd() . DIRECTORY_SEPARATOR . 'app');
+        $compiler = new Compiler();
+        try {
+            $result = $compiler->compileApp($appDir);
+        } catch (\Throwable $e) {
+            fwrite(STDERR, 'Compile failed: ' . $e->getMessage() . PHP_EOL);
+            return 1;
+        }
+
+        echo "Compiled {$result['page']} ({$result['actions']} actions, {$result['states']} states)\n";
+        foreach ($result['outputs'] as $out) {
+            echo "  -> {$out}\n";
+        }
         return 0;
     }
 

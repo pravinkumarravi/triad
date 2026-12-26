@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Triad SQLite Notes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 1.5rem; background: #0f172a; color: #f8fafc; max-width: 720px; margin: 0 auto; }
+    form { display: flex; gap: 0.5rem; margin: 1rem 0; }
+    input { flex: 1; padding: 0.6rem 0.9rem; font-size: 1rem; border-radius: 6px; border: 0; background: #1e293b; color: #f8fafc; }
+    button { padding: 0.6rem 1rem; font-size: 1rem; border-radius: 6px; border: 0; background: #38bdf8; color: #0f172a; font-weight: 600; cursor: pointer; }
+    ul { list-style: none; padding: 0; margin: 1rem 0; display: grid; gap: 0.5rem; }
+    li { background: #1e293b; padding: 0.7rem 0.9rem; border-radius: 6px; }
+    pre { background: #1e293b; padding: 0.7rem; border-radius: 6px; color: #94a3b8; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+<h1>Triad SQLite Notes</h1>
+<form data-triad-action="addNote">
+  <input name="body" placeholder="Write a note..." required>
+  <button type="submit">Add Note</button>
+</form>
+
+<ul id="triad-bind-1"></ul>
+
+<script src="triad.compiled.js"></script>
+</body>
+</html>
