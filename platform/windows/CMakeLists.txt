@@ -4,10 +4,12 @@ set(PHP_RUNTIME_DIR "${PHP_ROOT}/runtime")
 add_executable(triad_windows
     src/windows_view.cpp
     src/main.cpp
+    "${CMAKE_SOURCE_DIR}/plugins/windows/windows_plugins.cpp"
 )
 
 target_include_directories(triad_windows PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/include"
+    "${CMAKE_SOURCE_DIR}/plugins/windows"
 )
 
 target_link_libraries(triad_windows PRIVATE
@@ -17,6 +19,7 @@ target_link_libraries(triad_windows PRIVATE
     webview::core_static
     shlwapi
     shell32
+    comdlg32
 )
 
 add_custom_command(TARGET triad_windows POST_BUILD

@@ -1,0 +1,9 @@
+{
+  "name": "clipboard",
+  "methods": {
+    "read": { "args": {}, "returns": "string" },
+    "write": { "args": { "text": "string" }, "returns": "boolean" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": [], "ios": [] }
+}

@@ -22,6 +22,7 @@ bool Engine::is_allowed_origin(const std::string& origin) const {
 
 void Engine::set_runtime_sender(SendCallback fn) { send_to_runtime_ = std::move(fn); }
 void Engine::set_php_sender(SendCallback fn)     { send_to_php_ = std::move(fn); }
+void Engine::set_device_sender(SendCallback fn)  { send_to_device_ = std::move(fn); }
 void Engine::set_ui_sender(SendCallback fn)      { send_to_ui_ = std::move(fn); }
 
 void Engine::on_ui_bridge_message(const std::string& raw_json, const std::string& origin) {
@@ -60,6 +61,12 @@ void Engine::post_to_runtime(Message msg) {
 void Engine::post_to_php(Message msg) {
     if (send_to_php_) {
         send_to_php_(std::move(msg));
+    }
+}
+
+void Engine::post_to_device(Message msg) {
+    if (send_to_device_) {
+        send_to_device_(std::move(msg));
     }
 }
 

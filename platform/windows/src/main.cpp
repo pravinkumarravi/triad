@@ -6,8 +6,10 @@
 
 #include "triad/engine.hpp"
 #include "triad/php_host.hpp"
+#include "triad/plugin.hpp"
 #include "triad/runtime.hpp"
 #include "triad/windows_view.hpp"
+#include "windows_plugins.hpp"
 
 namespace {
 
@@ -31,6 +33,7 @@ int main(int argc, char** argv) {
     std::filesystem::path public_dir = app_dir / "public";
     std::filesystem::path data_dir = std::filesystem::temp_directory_path() / "triad-data";
     std::filesystem::create_directories(data_dir);
+    _putenv_s("TRIAD_DATA_DIR", data_dir.string().c_str());
 
     const std::string app_origin = "https://app.example/";
 
@@ -38,12 +41,40 @@ int main(int argc, char** argv) {
     triad::WindowsView view;
     triad::RuntimeHost runtime(engine);
     triad::PhpHost php(engine, view, app_dir.string(), data_dir.string());
+    triad::PluginRegistry plugins;
+    triad::register_windows_v1_plugins(plugins);
+
+    plugins.set_event_emitter([&engine](const std::string& event, const triad::json& payload) {
+        triad::Message evt;
+        evt.id = "dev_evt";
+        evt.from = triad::Endpoint::Device;
+        evt.to = triad::Endpoint::Runtime;
+        evt.kind = triad::MessageKind::Event;
+        evt.method = event;
+        evt.payload = payload;
+        engine.post_to_runtime(std::move(evt));
+    });
 
     engine.set_runtime_sender([&runtime](triad::Message msg) {
         runtime.enqueue(std::move(msg));
     });
     engine.set_php_sender([&php](triad::Message msg) {
         php.enqueue(std::move(msg));
+    });
+    engine.set_device_sender([&plugins, &engine](triad::Message msg) {
+        std::string id = msg.id;
+        std::string method = msg.method;
+        plugins.dispatch(method, msg.payload, [&engine, id, method](const triad::json& result, const triad::json& error) {
+            triad::Message reply;
+            reply.id = id;
+            reply.from = triad::Endpoint::Device;
+            reply.to = triad::Endpoint::Runtime;
+            reply.kind = triad::MessageKind::Response;
+            reply.method = method;
+            reply.payload = result;
+            reply.error = error;
+            engine.post_to_runtime(std::move(reply));
+        });
     });
     engine.set_ui_sender([&view](triad::Message msg) {
         std::string payload = triad::message_to_json(msg).dump();

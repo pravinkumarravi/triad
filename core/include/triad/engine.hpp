@@ -17,9 +17,10 @@ public:
 
     bool is_allowed_origin(const std::string& origin) const;
 
-    // Wired by Runtime thread and PHP thread hosts.
+    // Wired by Runtime thread, PHP thread, and Device plugin hosts.
     void set_runtime_sender(SendCallback fn);
     void set_php_sender(SendCallback fn);
+    void set_device_sender(SendCallback fn);
     void set_ui_sender(SendCallback fn);
 
     // Entry point from UI bridge (origin-checked).
@@ -28,6 +29,7 @@ public:
     // Message bus routing (every UI call goes UI -> core -> Runtime(QuickJS) -> PHP/Device).
     void post_to_runtime(Message msg);
     void post_to_php(Message msg);
+    void post_to_device(Message msg);
     void post_to_ui(Message msg);
 
     void request_shutdown();
@@ -40,6 +42,7 @@ private:
     std::atomic<bool> shutting_down_{false};
     SendCallback send_to_runtime_;
     SendCallback send_to_php_;
+    SendCallback send_to_device_;
     SendCallback send_to_ui_;
 };
 

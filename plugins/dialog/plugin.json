@@ -1,0 +1,9 @@
+{
+  "name": "dialog",
+  "methods": {
+    "alert": { "args": { "title": "string", "message": "string" }, "returns": "boolean" },
+    "confirm": { "args": { "title": "string", "message": "string" }, "returns": "boolean" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": [], "ios": [] }
+}

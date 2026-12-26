@@ -33,6 +33,7 @@ static const char* kTriadCoreRuntimeJs = R"JS(
 
   const routes = new Map();
   const pendingPhp = new Map();
+  const pendingDevice = new Map();
   const deviceListeners = new Map();
   const jsTimers = new Map();
   let nextInternalId = 1;
@@ -105,6 +106,33 @@ static const char* kTriadCoreRuntimeJs = R"JS(
     }
   });
 
+  function callDeviceInternal(fullMethod, payload, timeoutMs) {
+    const id = 'rt_dev_' + (nextInternalId++);
+    const limit = typeof timeoutMs === 'number' && timeoutMs > 0 ? timeoutMs : 30000;
+
+    return new Promise((resolve, reject) => {
+      const tid = startTimer(limit, () => {
+        if (pendingDevice.has(id)) {
+          pendingDevice.delete(id);
+          const err = new Error('Device request timed out after ' + limit + 'ms: ' + fullMethod);
+          err.code = 'TIMEOUT';
+          reject(err);
+        }
+      });
+
+      pendingDevice.set(id, { resolve, reject, timerId: tid });
+      __triadSendToDevice(JSON.stringify({
+        id: id,
+        from: 'runtime',
+        to: 'device',
+        kind: 'request',
+        method: fullMethod,
+        payload: payload === undefined ? {} : payload,
+        error: null
+      }));
+    });
+  }
+
   const deviceProxy = new Proxy({
     on(event, fn) {
       if (typeof fn !== 'function') return;
@@ -118,10 +146,7 @@ static const char* kTriadCoreRuntimeJs = R"JS(
       return new Proxy({}, {
         get(_, method) {
           if (typeof method !== 'string') return undefined;
-          return () => Promise.reject(Object.assign(
-            new Error('Device plugin method not available yet: device.' + prop + '.' + method),
-            { code: 'PLUGIN_UNAVAILABLE' }
-          ));
+          return (args, opts) => callDeviceInternal(prop + '.' + method, args, opts && opts.timeoutMs);
         }
       });
     }
@@ -217,7 +242,19 @@ static const char* kTriadCoreRuntimeJs = R"JS(
           return;
         }
 
-        // 3. Unknown route: explicit error
+        // 3. Default route: device.<plugin>.<method>
+        if (typeof method === 'string' && method.startsWith('device.')) {
+          const devMethod = method.slice(7);
+          callDeviceInternal(devMethod, payload, timeoutMs)
+            .then((res) => sendToUiResponse(msg.id, method, res, null))
+            .catch((err) => sendToUiResponse(msg.id, method, null, {
+              code: (err && err.code) || 'PLUGIN_ERROR',
+              message: (err && err.message) ? err.message : String(err)
+            }));
+          return;
+        }
+
+        // 4. Unknown route: explicit error
         sendToUiResponse(msg.id, method, null, {
           code: 'UNKNOWN_ROUTE',
           message: 'No registered route for ' + method
@@ -233,6 +270,21 @@ static const char* kTriadCoreRuntimeJs = R"JS(
         if (msg.error) {
           const err = new Error(msg.error.message || String(msg.error));
           err.code = msg.error.code || 'PHP_ERROR';
+          entry.reject(err);
+        } else {
+          entry.resolve(msg.payload);
+        }
+        return;
+      }
+
+      if (msg.kind === 'response' && msg.from === 'device') {
+        const entry = pendingDevice.get(msg.id);
+        if (!entry) return;
+        pendingDevice.delete(msg.id);
+        cancelTimer(entry.timerId);
+        if (msg.error) {
+          const err = new Error(msg.error.message || String(msg.error));
+          err.code = msg.error.code || 'PLUGIN_ERROR';
           entry.reject(err);
         } else {
           entry.resolve(msg.payload);
@@ -351,6 +403,25 @@ JSValue js_send_to_php(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSVa
         engine->post_to_php(std::move(msg));
     } else {
         std::fprintf(stderr, "[triad-runtime] Failed to parse PHP outbound JSON: %s\n", err.c_str());
+    }
+    JS_FreeCString(ctx, raw);
+    return JS_UNDEFINED;
+}
+
+JSValue js_send_to_device(JSContext* ctx, JSValueConst /*this_val*/, int argc, JSValueConst* argv) {
+    if (argc < 1) return JS_UNDEFINED;
+    auto* engine = static_cast<Engine*>(JS_GetContextOpaque(ctx));
+    const char* raw = JS_ToCString(ctx, argv[0]);
+    if (!raw) return JS_UNDEFINED;
+
+    Message msg;
+    std::string err;
+    if (message_from_json(raw, msg, err)) {
+        msg.from = Endpoint::Runtime;
+        msg.to = Endpoint::Device;
+        engine->post_to_device(std::move(msg));
+    } else {
+        std::fprintf(stderr, "[triad-runtime] Failed to parse Device outbound JSON: %s\n", err.c_str());
     }
     JS_FreeCString(ctx, raw);
     return JS_UNDEFINED;
@@ -570,6 +641,8 @@ void RuntimeHost::thread_main() {
     JSValue global = JS_GetGlobalObject(js_ctx_);
     JS_SetPropertyStr(js_ctx_, global, "__triadSendToPhp",
                       JS_NewCFunction(js_ctx_, js_send_to_php, "__triadSendToPhp", 1));
+    JS_SetPropertyStr(js_ctx_, global, "__triadSendToDevice",
+                      JS_NewCFunction(js_ctx_, js_send_to_device, "__triadSendToDevice", 1));
     JS_SetPropertyStr(js_ctx_, global, "__triadSendToUi",
                       JS_NewCFunction(js_ctx_, js_send_to_ui, "__triadSendToUi", 1));
     JS_SetPropertyStr(js_ctx_, global, "__triadScheduleTimer",

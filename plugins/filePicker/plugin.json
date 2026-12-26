@@ -1,0 +1,8 @@
+{
+  "name": "filePicker",
+  "methods": {
+    "open": { "args": { "title": "string", "type": "string" }, "returns": "object" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": [], "ios": [] }
+}

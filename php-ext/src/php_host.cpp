@@ -1,6 +1,7 @@
 #include "triad/php_host.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <map>
 #include <string>
 #include <php_embed.h>
@@ -16,6 +17,8 @@ static zend_class_entry* g_webview_ce = nullptr;
 static std::string g_title;
 static std::map<std::string, zval> g_bindings;
 static std::map<std::string, zval> g_event_handlers;
+static zval g_request_handler = {};
+static bool g_has_request_handler = false;
 
 static void clear_callbacks() {
     for (auto& [_, cb] : g_bindings) {
@@ -26,6 +29,10 @@ static void clear_callbacks() {
         zval_ptr_dtor(&cb);
     }
     g_event_handlers.clear();
+    if (g_has_request_handler) {
+        zval_ptr_dtor(&g_request_handler);
+        g_has_request_handler = false;
+    }
 }
 
 static std::string zval_to_json_string(zval* val) {
@@ -55,7 +62,13 @@ static void dispatch_php_request(const Message& msg) {
     reply.method = msg.method;
 
     auto it = g_bindings.find(msg.method);
-    if (it == g_bindings.end()) {
+    zval* target_cb = nullptr;
+    if (msg.method == "__request" && g_has_request_handler) {
+        target_cb = &g_request_handler;
+    } else if (it != g_bindings.end()) {
+        target_cb = &it->second;
+    }
+    if (!target_cb) {
         reply.payload = nullptr;
         reply.error = json{{"code", "UNBOUND_HANDLER"}, {"message", "No PHP handler bound for " + msg.method}};
         g_php_host->engine().post_to_runtime(std::move(reply));
@@ -69,20 +82,26 @@ static void dispatch_php_request(const Message& msg) {
     ZVAL_UNDEF(&retval);
 
     zend_try {
-        int call_res = call_user_function(CG(function_table), nullptr, &it->second, &retval, 1, &arg);
+        int call_res = call_user_function(CG(function_table), nullptr, target_cb, &retval, 1, &arg);
         if (call_res == FAILURE || EG(exception)) {
+            std::string err_code = "PHP_ERROR";
             std::string err_msg = "PHP handler threw an exception";
             if (EG(exception)) {
-                zval ex_msg;
-                ZVAL_UNDEF(&ex_msg);
-                zval* m = zend_read_property(zend_ce_throwable, EG(exception), "message", sizeof("message") - 1, true, &ex_msg);
-                if (m && Z_TYPE_P(m) == IS_STRING) {
-                    err_msg.assign(Z_STRVAL_P(m), Z_STRLEN_P(m));
+                if (zend_is_unwind_exit(EG(exception)) || zend_is_graceful_exit(EG(exception))) {
+                    err_code = "PHP_BAILOUT";
+                    err_msg = "PHP fatal error or exit() caught";
+                } else {
+                    zval ex_msg;
+                    ZVAL_UNDEF(&ex_msg);
+                    zval* m = zend_read_property(zend_ce_throwable, EG(exception), "message", sizeof("message") - 1, true, &ex_msg);
+                    if (m && Z_TYPE_P(m) == IS_STRING) {
+                        err_msg.assign(Z_STRVAL_P(m), Z_STRLEN_P(m));
+                    }
                 }
                 zend_clear_exception();
             }
             reply.payload = nullptr;
-            reply.error = json{{"code", "PHP_ERROR"}, {"message", err_msg}};
+            reply.error = json{{"code", err_code}, {"message", err_msg}};
         } else {
             std::string encoded = zval_to_json_string(&retval);
             reply.payload = json::parse(encoded, nullptr, false);
@@ -117,7 +136,9 @@ using triad::SizeHint;
 using triad::dispatch_php_request;
 using triad::g_bindings;
 using triad::g_event_handlers;
+using triad::g_has_request_handler;
 using triad::g_php_host;
+using triad::g_request_handler;
 using triad::g_title;
 using triad::json;
 using triad::zval_to_json_string;
@@ -313,8 +334,23 @@ PHP_METHOD(WebView, unbind) {
 }
 
 PHP_METHOD(WebView, onRequest) {
-    zend_throw_exception(nullptr, "WebView::onRequest() is not implemented until Phase 3", 0);
-    RETURN_THROWS();
+    zval* handler = nullptr;
+    ZEND_PARSE_PARAMETERS_START(1, 1)
+        Z_PARAM_ZVAL(handler)
+    ZEND_PARSE_PARAMETERS_END();
+
+    if (!zend_is_callable(handler, 0, nullptr)) {
+        zend_argument_type_error(1, "must be a valid callback");
+        RETURN_THROWS();
+    }
+
+    if (g_has_request_handler) {
+        zval_ptr_dtor(&g_request_handler);
+    }
+    ZVAL_COPY(&g_request_handler, handler);
+    g_has_request_handler = true;
+
+    RETURN_ZVAL(ZEND_THIS, 1, 0);
 }
 
 PHP_METHOD(WebView, on) {
@@ -464,7 +500,14 @@ void PhpHost::thread_main() {
         "max_input_time=-1\n"
         "opcache.enable=0\n"
         "disable_functions=exec,shell_exec,system,passthru,proc_open,popen,dl\n"
-        "open_basedir=" + app_dir_ + sep + data_dir_ + "\n";
+        "open_basedir=\"" + app_dir_ + sep + data_dir_ + "\"\n";
+#if defined(_WIN32)
+    if (const char* ext_dir = std::getenv("TRIAD_PHP_EXT_DIR")) {
+        ini += std::string("extension_dir=") + ext_dir + "\n";
+        ini += "extension=sqlite3\n";
+        ini += "extension=pdo_sqlite\n";
+    }
+#endif
 
     std::fprintf(stderr, "[triad-php] 1: sapi_startup\n"); std::fflush(stderr);
     sapi_startup(&php_embed_module);
@@ -493,11 +536,27 @@ void PhpHost::thread_main() {
     zend_file_handle file_handle;
     zend_stream_init_filename(&file_handle, main_php.c_str());
 
+    bool bailed_out = false;
+    int bailout_status = 0;
     zend_first_try {
         php_execute_script(&file_handle);
     } zend_catch {
-        std::fprintf(stderr, "[triad-php] Caught bailout (exit_status=%d)\n", EG(exit_status));
+        bailed_out = true;
+        bailout_status = EG(exit_status);
+        std::fprintf(stderr, "[triad-php] Caught bailout (exit_status=%d)\n", bailout_status);
+        std::fflush(stderr);
     } zend_end_try();
+
+    if (bailed_out && !stop_requested_.load()) {
+        std::string err_html =
+            "<!doctype html><html><body style='font-family:system-ui;padding:2rem;background:#1e1b24;color:#f8fafc'>"
+            "<h1>Application Error</h1>"
+            "<p>The PHP runtime exited unexpectedly (exit_status=" + std::to_string(bailout_status) + ").</p>"
+            "</body></html>";
+        view_.dispatch([this, err_html]() {
+            view_.set_html(err_html);
+        });
+    }
 
     clear_callbacks();
     php_request_shutdown(nullptr);

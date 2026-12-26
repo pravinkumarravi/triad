@@ -1,0 +1,8 @@
+{
+  "name": "openUrl",
+  "methods": {
+    "open": { "args": { "url": "string" }, "returns": "boolean" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": [], "ios": [] }
+}

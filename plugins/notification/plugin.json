@@ -1,0 +1,8 @@
+{
+  "name": "notification",
+  "methods": {
+    "show": { "args": { "title": "string", "body": "string" }, "returns": "boolean" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": ["POST_NOTIFICATIONS"], "ios": ["notifications"] }
+}

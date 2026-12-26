@@ -1,0 +1,7 @@
+{
+  "name": "notes",
+  "title": "Triad SQLite Notes",
+  "entry": "app/main.php",
+  "public": "app/public",
+  "plugins": ["deviceInfo", "clipboard", "dialog", "filePicker", "openUrl", "notification"]
+}

@@ -1,0 +1,8 @@
+{
+  "name": "deviceInfo",
+  "methods": {
+    "get": { "args": {}, "returns": "object" }
+  },
+  "events": [],
+  "permissions": { "windows": [], "android": [], "ios": [] }
+}

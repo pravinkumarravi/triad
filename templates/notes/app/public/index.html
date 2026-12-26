@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Triad Notes</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 2rem; background: #0f172a; color: #f8fafc; max-width: 720px; margin: 0 auto; }
+    input, button { padding: 0.6rem 1rem; font-size: 1rem; border-radius: 6px; border: 0; }
+    input { width: 65%; background: #1e293b; color: #f8fafc; }
+    button { background: #38bdf8; color: #0f172a; font-weight: 600; cursor: pointer; margin-left: 0.5rem; }
+    pre { background: #1e293b; padding: 1rem; border-radius: 6px; white-space: pre-wrap; }
+    .row { margin: 1rem 0; }
+  </style>
+</head>
+<body>
+  <h1>Triad SQLite Notes</h1>
+  <div class="row">
+    <form id="noteForm" data-call="php.addNote" data-into="#status">
+      <input name="body" placeholder="Write a note..." required>
+      <button type="submit">Add Note</button>
+    </form>
+  </div>
+  <div class="row">
+    <button data-call="php.listNotes" data-into="#status">Refresh Notes</button>
+    <button data-call="device.deviceInfo.get" data-into="#status">Device Info</button>
+    <button data-call="device.openUrl.open" data-args='{"url":"https://github.com/pravinkumarravi/triad"}' data-into="#status">Open GitHub</button>
+  </div>
+  <pre id="status">Ready.</pre>
+</body>
+</html>
