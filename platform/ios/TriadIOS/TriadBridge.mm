@@ -4,9 +4,11 @@
 #include <memory>
 #include <string>
 
+#include "ios_plugins.hpp"
 #include "triad/engine.hpp"
 #include "triad/php_host.hpp"
 #include "triad/platform_view.hpp"
+#include "triad/plugin.hpp"
 #include "triad/runtime.hpp"
 
 namespace {
@@ -93,6 +95,7 @@ private:
     std::unique_ptr<IOSView> _view;
     std::unique_ptr<triad::RuntimeHost> _runtime;
     std::unique_ptr<triad::PhpHost> _php;
+    std::unique_ptr<triad::PluginRegistry> _plugins;
     std::atomic<bool> _started;
 }
 
@@ -114,6 +117,8 @@ private:
     _view->controller = self;
     _runtime = std::make_unique<triad::RuntimeHost>(*_engine);
     _php = std::make_unique<triad::PhpHost>(*_engine, *_view, _appDir.UTF8String, _dataDir.UTF8String);
+    _plugins = std::make_unique<triad::PluginRegistry>();
+    triad::register_ios_v1_plugins(*_plugins);
 
     __weak TriadBridgeController* weakSelf = self;
     _engine->set_runtime_sender([weakSelf](triad::Message m) {
@@ -123,6 +128,25 @@ private:
     _engine->set_php_sender([weakSelf](triad::Message m) {
         TriadBridgeController* strong = weakSelf;
         if (strong && strong->_php) strong->_php->enqueue(std::move(m));
+    });
+    _engine->set_device_sender([weakSelf](triad::Message m) {
+        TriadBridgeController* strong = weakSelf;
+        if (!strong || !strong->_plugins) return;
+        std::string id = m.id;
+        std::string method = m.method;
+        strong->_plugins->dispatch(method, m.payload, [weakSelf, id, method](const triad::json& res, const triad::json& err) {
+            TriadBridgeController* s = weakSelf;
+            if (!s || !s->_engine) return;
+            triad::Message reply;
+            reply.id = id;
+            reply.from = triad::Endpoint::Device;
+            reply.to = triad::Endpoint::Runtime;
+            reply.kind = triad::MessageKind::Response;
+            reply.method = method;
+            reply.payload = res;
+            reply.error = err;
+            s->_engine->post_to_runtime(std::move(reply));
+        });
     });
     _engine->set_ui_sender([weakSelf](triad::Message m) {
         TriadBridgeController* strong = weakSelf;

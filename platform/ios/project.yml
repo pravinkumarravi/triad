@@ -1,0 +1,48 @@
+name: TriadDemo
+options:
+  bundleIdPrefix: dev.triad
+  deploymentTarget:
+    iOS: "16.0"
+
+targets:
+  TriadDemo:
+    type: application
+    platform: iOS
+    sources:
+      - path: TriadIOS/TriadApp.swift
+      - path: ../../js-sdk/triad.js
+        buildPhase: resources
+      - path: ../../templates/hello/app
+        type: folder
+        buildPhase: resources
+    info:
+      path: TriadIOS/Info.plist
+      properties:
+        CFBundleDisplayName: Triad Demo
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.triad.demo
+        SWIFT_OBJC_BRIDGING_HEADER: TriadIOS/TriadBridge.h
+        ARCHS: arm64
+        ONLY_ACTIVE_ARCH: YES
+        CODE_SIGNING_ALLOWED: NO
+        OTHER_LDFLAGS:
+          - -ObjC
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/platform/ios/libtriad_ios.a
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/core/libtriad_core.a
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/runtime/libtriad_runtime.a
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/php-ext/libtriad_php.a
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/third_party/quickjs-ng/libqjs.a
+          - $(PROJECT_DIR)/../../build/ios-sim-arm64/third_party/libuv/libuv.a
+          - $(PROJECT_DIR)/../../build-ios/out/sim-arm64/lib/libphp.a
+          - -lc++
+          - -lm
+          - -ldl
+          - -lresolv
+          - -liconv
+          - -framework WebKit
+          - -framework UserNotifications
+          - -framework UniformTypeIdentifiers
