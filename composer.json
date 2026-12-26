@@ -6,6 +6,9 @@
     "require": {
         "php": ">=8.5"
     },
+    "bin": [
+        "bin/triad"
+    ],
     "autoload": {
         "psr-4": {
             "Triad\\Cli\\": "cli/src/"
