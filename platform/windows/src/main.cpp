@@ -85,6 +85,7 @@ int main(int argc, char** argv) {
     }
 
     std::fprintf(stderr, "[main] 3: runtime.start\n"); std::fflush(stderr);
+    runtime.set_bridge_script((app_dir / "bridge.js").string());
     runtime.start();
     std::fprintf(stderr, "[main] 4: php.start\n"); std::fflush(stderr);
     php.start();

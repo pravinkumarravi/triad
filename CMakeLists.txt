@@ -32,4 +32,5 @@ add_subdirectory(php-ext)
 
 if(WIN32)
     add_subdirectory(platform/windows)
+    add_subdirectory(tests/phase2)
 endif()

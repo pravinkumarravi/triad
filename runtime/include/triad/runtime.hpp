@@ -1,6 +1,9 @@
 #pragma once
 
 #include <atomic>
+#include <condition_variable>
+#include <mutex>
+#include <string>
 #include <thread>
 #include "triad/engine.hpp"
 #include "triad/message.hpp"
@@ -23,6 +26,9 @@ public:
     RuntimeHost(const RuntimeHost&) = delete;
     RuntimeHost& operator=(const RuntimeHost&) = delete;
 
+    // Optional path to app/bridge.js (ES module importing from 'triad').
+    void set_bridge_script(std::string path);
+
     void start();
     void stop();
     void enqueue(Message msg);
@@ -33,11 +39,16 @@ private:
     void drain_jobs();
     void handle_message(const Message& msg);
     void dispatch_to_js_router(const Message& msg);
+    bool load_bridge_module();
 
     Engine& engine_;
+    std::string bridge_script_path_;
     ThreadSafeQueue<Message> inbox_;
     std::atomic<bool> running_{false};
     std::atomic<bool> stop_requested_{false};
+    std::mutex init_mutex_;
+    std::condition_variable init_cv_;
+    bool initialized_ = false;
     std::thread thread_;
 
     uv_loop_s* loop_ = nullptr;
