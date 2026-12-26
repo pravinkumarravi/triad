@@ -1,5 +1,10 @@
 add_library(triad_android SHARED
     src/triad_android.cpp
+    "${CMAKE_SOURCE_DIR}/plugins/android/android_plugins.cpp"
+)
+
+target_include_directories(triad_android PRIVATE
+    "${CMAKE_SOURCE_DIR}/plugins/android"
 )
 
 target_link_options(triad_android PRIVATE

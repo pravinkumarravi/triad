@@ -2,13 +2,16 @@
 #include <android/log.h>
 
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <string>
 
+#include "android_plugins.hpp"
 #include "triad/engine.hpp"
 #include "triad/php_host.hpp"
 #include "triad/platform_view.hpp"
+#include "triad/plugin.hpp"
 #include "triad/runtime.hpp"
 
 #define LOG_TAG "TriadAndroid"
@@ -25,6 +28,10 @@ jmethodID g_mid_navigate = nullptr;
 jmethodID g_mid_set_html = nullptr;
 jmethodID g_mid_eval = nullptr;
 jmethodID g_mid_close = nullptr;
+jmethodID g_mid_invoke_plugin = nullptr;
+
+std::mutex g_plugin_mutex;
+std::map<std::string, triad::PluginCallback> g_pending_plugins;
 
 // RAII helper: ensures every native thread attaches to the JVM before calling Java (AGENTS.md rule).
 class JniEnvScope {
@@ -63,6 +70,48 @@ void call_java_string(jmethodID mid, const std::string& s) {
     env.get()->DeleteLocalRef(js);
 }
 
+void invoke_java_plugin(const std::string& req_id,
+                        const std::string& plugin,
+                        const std::string& method,
+                        const triad::json& args,
+                        triad::PluginCallback cb) {
+    {
+        std::lock_guard<std::mutex> lock(g_plugin_mutex);
+        g_pending_plugins[req_id] = std::move(cb);
+    }
+
+    JniEnvScope env;
+    std::lock_guard<std::mutex> vlock(g_view_mutex);
+    if (!env || !g_mid_invoke_plugin || !g_activity_ref) {
+        triad::PluginCallback fail_cb;
+        {
+            std::lock_guard<std::mutex> lock(g_plugin_mutex);
+            auto it = g_pending_plugins.find(req_id);
+            if (it != g_pending_plugins.end()) {
+                fail_cb = std::move(it->second);
+                g_pending_plugins.erase(it);
+            }
+        }
+        if (fail_cb) {
+            fail_cb(nullptr, triad::json{{"code", "ACTIVITY_DETACHED"}, {"message", "Android Activity is not attached"}});
+        }
+        return;
+    }
+
+    jstring j_id = env.get()->NewStringUTF(req_id.c_str());
+    jstring j_plugin = env.get()->NewStringUTF(plugin.c_str());
+    jstring j_method = env.get()->NewStringUTF(method.c_str());
+    std::string args_str = args.dump();
+    jstring j_args = env.get()->NewStringUTF(args_str.c_str());
+
+    env.get()->CallVoidMethod(g_activity_ref, g_mid_invoke_plugin, j_id, j_plugin, j_method, j_args);
+
+    env.get()->DeleteLocalRef(j_id);
+    env.get()->DeleteLocalRef(j_plugin);
+    env.get()->DeleteLocalRef(j_method);
+    env.get()->DeleteLocalRef(j_args);
+}
+
 class AndroidView final : public triad::IPlatformView {
 public:
     bool create(const std::string&, int, int, bool, const std::string&, const std::string&) override { return true; }
@@ -73,7 +122,6 @@ public:
     void eval(const std::string& js) override { call_java_string(g_mid_eval, js); }
     void inject_script(const std::string&) override {}
     void dispatch(std::function<void()> fn) override {
-        // Android MainActivity methods already marshal onto the UI thread via Handler.post.
         if (fn) fn();
     }
     void close() override {
@@ -103,6 +151,7 @@ struct TriadState {
     std::unique_ptr<AndroidView> view;
     std::unique_ptr<triad::RuntimeHost> runtime;
     std::unique_ptr<triad::PhpHost> php;
+    std::unique_ptr<triad::PluginRegistry> plugins;
     std::atomic<bool> started{false};
 };
 
@@ -124,11 +173,15 @@ Java_dev_triad_app_MainActivity_nativeAttachView(JNIEnv* env, jobject activity) 
     g_activity_ref = env->NewGlobalRef(activity);
 
     jclass cls = env->GetObjectClass(activity);
-    g_mid_set_title = env->GetMethodID(cls, "onSetTitle", "(Ljava/lang/String;)V");
-    g_mid_navigate  = env->GetMethodID(cls, "onNavigate", "(Ljava/lang/String;)V");
-    g_mid_set_html  = env->GetMethodID(cls, "onSetHtml", "(Ljava/lang/String;)V");
-    g_mid_eval      = env->GetMethodID(cls, "onEval", "(Ljava/lang/String;)V");
-    g_mid_close     = env->GetMethodID(cls, "onClose", "()V");
+    g_mid_set_title     = env->GetMethodID(cls, "onSetTitle", "(Ljava/lang/String;)V");
+    g_mid_navigate      = env->GetMethodID(cls, "onNavigate", "(Ljava/lang/String;)V");
+    g_mid_set_html      = env->GetMethodID(cls, "onSetHtml", "(Ljava/lang/String;)V");
+    g_mid_eval          = env->GetMethodID(cls, "onEval", "(Ljava/lang/String;)V");
+    g_mid_close         = env->GetMethodID(cls, "onClose", "()V");
+    g_mid_invoke_plugin = env->GetMethodID(
+        cls,
+        "onInvokePlugin",
+        "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V");
     env->DeleteLocalRef(cls);
     LOGI("Activity view attached (runtime survives rotation)");
 }
@@ -164,12 +217,40 @@ Java_dev_triad_app_MainActivity_nativeStart(JNIEnv* env, jobject, jstring j_app_
     g_state.view = std::make_unique<AndroidView>();
     g_state.runtime = std::make_unique<triad::RuntimeHost>(*g_state.engine);
     g_state.php = std::make_unique<triad::PhpHost>(*g_state.engine, *g_state.view, app_dir, data_dir);
+    g_state.plugins = std::make_unique<triad::PluginRegistry>();
+    triad::register_android_v1_plugins(*g_state.plugins, invoke_java_plugin);
+
+    g_state.plugins->set_event_emitter([](const std::string& event, const triad::json& payload) {
+        triad::Message evt;
+        evt.id = "dev_evt";
+        evt.from = triad::Endpoint::Device;
+        evt.to = triad::Endpoint::Runtime;
+        evt.kind = triad::MessageKind::Event;
+        evt.method = event;
+        evt.payload = payload;
+        g_state.engine->post_to_runtime(std::move(evt));
+    });
 
     g_state.engine->set_runtime_sender([](triad::Message m) {
         g_state.runtime->enqueue(std::move(m));
     });
     g_state.engine->set_php_sender([](triad::Message m) {
         g_state.php->enqueue(std::move(m));
+    });
+    g_state.engine->set_device_sender([](triad::Message m) {
+        std::string id = m.id;
+        std::string method = m.method;
+        g_state.plugins->dispatch(method, m.payload, [id, method](const triad::json& result, const triad::json& error) {
+            triad::Message reply;
+            reply.id = id;
+            reply.from = triad::Endpoint::Device;
+            reply.to = triad::Endpoint::Runtime;
+            reply.kind = triad::MessageKind::Response;
+            reply.method = method;
+            reply.payload = result;
+            reply.error = error;
+            g_state.engine->post_to_runtime(std::move(reply));
+        });
     });
     g_state.engine->set_ui_sender([](triad::Message m) {
         std::string payload = triad::message_to_json(m).dump();
@@ -182,7 +263,48 @@ Java_dev_triad_app_MainActivity_nativeStart(JNIEnv* env, jobject, jstring j_app_
     g_state.runtime->set_bridge_script(app_dir + "/bridge.js");
     g_state.runtime->start();
     g_state.php->start();
-    LOGI("Triad Android runtime started: app=%s data=%s", app_dir.c_str(), data_dir.c_str());
+    LOGI("Triad Android runtime started with 6 v1 plugins: app=%s data=%s", app_dir.c_str(), data_dir.c_str());
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_dev_triad_app_MainActivity_nativeOnPluginResult(
+    JNIEnv* env, jobject, jstring j_req_id, jstring j_result_json, jstring j_error_json) {
+    const char* id_c = env->GetStringUTFChars(j_req_id, nullptr);
+    std::string req_id(id_c ? id_c : "");
+    if (id_c) env->ReleaseStringUTFChars(j_req_id, id_c);
+
+    triad::json result = nullptr;
+    triad::json error = nullptr;
+
+    if (j_result_json) {
+        const char* r_c = env->GetStringUTFChars(j_result_json, nullptr);
+        if (r_c) {
+            auto parsed = triad::json::parse(r_c, nullptr, false);
+            if (!parsed.is_discarded()) result = std::move(parsed);
+            env->ReleaseStringUTFChars(j_result_json, r_c);
+        }
+    }
+    if (j_error_json) {
+        const char* e_c = env->GetStringUTFChars(j_error_json, nullptr);
+        if (e_c) {
+            auto parsed = triad::json::parse(e_c, nullptr, false);
+            if (!parsed.is_discarded()) error = std::move(parsed);
+            env->ReleaseStringUTFChars(j_error_json, e_c);
+        }
+    }
+
+    triad::PluginCallback cb;
+    {
+        std::lock_guard<std::mutex> lock(g_plugin_mutex);
+        auto it = g_pending_plugins.find(req_id);
+        if (it != g_pending_plugins.end()) {
+            cb = std::move(it->second);
+            g_pending_plugins.erase(it);
+        }
+    }
+    if (cb) {
+        cb(result, error);
+    }
 }
 
 extern "C" JNIEXPORT void JNICALL
