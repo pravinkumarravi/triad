@@ -5,6 +5,44 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #include <sys/utsname.h>
 
+@interface TriadDocumentPickerDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
+@property (nonatomic, copy) void (^completion)(NSString* _Nullable path, BOOL cancelled);
+@end
+
+static NSMutableSet<TriadDocumentPickerDelegate*>* g_triad_active_pickers = nil;
+
+@implementation TriadDocumentPickerDelegate {
+    BOOL _finished;
+}
+
+- (void)finishWithPath:(NSString* _Nullable)path cancelled:(BOOL)cancelled {
+    if (_finished) return;
+    _finished = YES;
+    void (^cb)(NSString* _Nullable, BOOL) = self.completion;
+    self.completion = nil;
+    if (g_triad_active_pickers) {
+        [g_triad_active_pickers removeObject:self];
+    }
+    if (cb) {
+        cb(path, cancelled);
+    }
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
+    NSURL* first = urls.firstObject;
+    [self finishWithPath:first ? first.path : nil cancelled:(first == nil)];
+}
+
+- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
+    [self finishWithPath:nil cancelled:YES];
+}
+
+- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
+    [self finishWithPath:nil cancelled:YES];
+}
+
+@end
+
 namespace triad {
 
 namespace {
@@ -125,44 +163,6 @@ public:
 };
 
 // 4. filePicker
-@interface TriadDocumentPickerDelegate : NSObject <UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate>
-@property (nonatomic, copy) void (^completion)(NSString* _Nullable path, BOOL cancelled);
-@end
-
-static NSMutableSet<TriadDocumentPickerDelegate*>* g_active_pickers = nil;
-
-@implementation TriadDocumentPickerDelegate {
-    BOOL _finished;
-}
-
-- (void)finishWithPath:(NSString* _Nullable)path cancelled:(BOOL)cancelled {
-    if (_finished) return;
-    _finished = YES;
-    void (^cb)(NSString* _Nullable, BOOL) = self.completion;
-    self.completion = nil;
-    if (g_active_pickers) {
-        [g_active_pickers removeObject:self];
-    }
-    if (cb) {
-        cb(path, cancelled);
-    }
-}
-
-- (void)documentPicker:(UIDocumentPickerViewController*)controller didPickDocumentsAtURLs:(NSArray<NSURL*>*)urls {
-    NSURL* first = urls.firstObject;
-    [self finishWithPath:first ? first.path : nil cancelled:(first == nil)];
-}
-
-- (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
-    [self finishWithPath:nil cancelled:YES];
-}
-
-- (void)presentationControllerDidDismiss:(UIPresentationController*)presentationController {
-    [self finishWithPath:nil cancelled:YES];
-}
-
-@end
-
 class FilePickerPlugin final : public IPlugin {
 public:
     std::string name() const override { return "filePicker"; }
@@ -185,10 +185,10 @@ public:
             picker.allowsMultipleSelection = NO;
 
             TriadDocumentPickerDelegate* delegate = [[TriadDocumentPickerDelegate alloc] init];
-            if (!g_active_pickers) {
-                g_active_pickers = [[NSMutableSet alloc] init];
+            if (!g_triad_active_pickers) {
+                g_triad_active_pickers = [[NSMutableSet alloc] init];
             }
-            [g_active_pickers addObject:delegate];
+            [g_triad_active_pickers addObject:delegate];
             delegate.completion = ^(NSString* _Nullable path, BOOL cancelled) {
                 if (cancelled || !path) {
                     cb_copy(json{{"cancelled", true}, {"path", nullptr}}, nullptr);
