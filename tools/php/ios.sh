@@ -33,7 +33,7 @@ export CC="$(xcrun --sdk "$SDK_NAME" -f clang)"
 export CXX="$(xcrun --sdk "$SDK_NAME" -f clang++)"
 export AR="$(xcrun --sdk "$SDK_NAME" -f ar)"
 export RANLIB="$(xcrun --sdk "$SDK_NAME" -f ranlib)"
-export CFLAGS="-arch arm64 -isysroot ${SDK_PATH} ${MIN_FLAG} -O2 -fembed-bitcode=no -DPHP_DISABLE_FORK=1"
+export CFLAGS="-arch arm64 -isysroot ${SDK_PATH} ${MIN_FLAG} -O2 -DPHP_DISABLE_FORK=1"
 export CXXFLAGS="$CFLAGS"
 export LDFLAGS="-arch arm64 -isysroot ${SDK_PATH} ${MIN_FLAG}"
 # Avoid fork/exec/proc_open checks during cross-compile
