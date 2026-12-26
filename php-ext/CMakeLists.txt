@@ -53,4 +53,19 @@ elseif(ANDROID)
         android
         log
     )
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(PHP_IOS_DIR "${CMAKE_SOURCE_DIR}/build-ios/out/sim-arm64" CACHE PATH "Prebuilt iOS libphp prefix")
+    target_include_directories(triad_php PRIVATE
+        "${PHP_IOS_DIR}/include/php"
+        "${PHP_IOS_DIR}/include/php/main"
+        "${PHP_IOS_DIR}/include/php/Zend"
+        "${PHP_IOS_DIR}/include/php/TSRM"
+        "${PHP_IOS_DIR}/include/php/ext"
+        "${PHP_IOS_DIR}/include/php/sapi/embed"
+    )
+    target_link_libraries(triad_php PUBLIC
+        triad_core
+        "${PHP_IOS_DIR}/lib/libphp.a"
+        m dl resolv iconv
+    )
 endif()
