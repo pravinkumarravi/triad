@@ -20,13 +20,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.view.WindowInsets;
-import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+
+import androidx.webkit.JavaScriptReplyProxy;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import org.json.JSONObject;
 
@@ -37,12 +41,14 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
 public class MainActivity extends Activity {
     private static final String TAG = "TriadAndroid";
     private static final String APP_ORIGIN = "https://app.example/";
+    private static final String APP_ORIGIN_RULE = "https://app.example";
     private static final String APP_VERSION_MARKER = "0.1.0";
     private static final String NOTIF_CHANNEL_ID = "triad_default";
     private static final int REQ_FILE_PICKER = 4100;
@@ -65,20 +71,6 @@ public class MainActivity extends Activity {
         System.loadLibrary("triad_android");
     }
 
-    private final class BridgeObject {
-        @JavascriptInterface
-        public void send(final String rawJson) {
-            mainHandler.post(() -> {
-                String currentUrl = webView != null ? webView.getUrl() : "";
-                String origin = "";
-                if (currentUrl != null && currentUrl.startsWith(APP_ORIGIN)) {
-                    origin = APP_ORIGIN;
-                }
-                nativeOnBridgeMessage(rawJson, origin);
-            });
-        }
-    }
-
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -97,7 +89,30 @@ public class MainActivity extends Activity {
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
 
-        webView.addJavascriptInterface(new BridgeObject(), "__triadAndroidBridge");
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(
+                    webView,
+                    "__triadAndroidBridge",
+                    Collections.singleton(APP_ORIGIN_RULE),
+                    (WebView view, WebMessageCompat message, Uri sourceOrigin, boolean isMainFrame, JavaScriptReplyProxy replyProxy) -> {
+                        if (!isMainFrame) {
+                            Log.w(TAG, "Rejected bridge message from subframe");
+                            return;
+                        }
+                        if (sourceOrigin == null
+                                || !"https".equals(sourceOrigin.getScheme())
+                                || !"app.example".equals(sourceOrigin.getHost())) {
+                            Log.w(TAG, "Rejected bridge message from disallowed origin: " + sourceOrigin);
+                            return;
+                        }
+                        String rawJson = message.getData();
+                        if (rawJson != null) {
+                            nativeOnBridgeMessage(rawJson, APP_ORIGIN);
+                        }
+                    });
+        } else {
+            Log.e(TAG, "WebViewFeature.WEB_MESSAGE_LISTENER is not supported by this WebView");
+        }
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -141,7 +156,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 if (url != null && url.startsWith(APP_ORIGIN)) {
-                    String shim = "if(!window.__triadNativeSend){window.__triadNativeSend=function(s){window.__triadAndroidBridge.send(s);};}\n" + triadJs;
+                    String shim = "if(!window.__triadNativeSend){window.__triadNativeSend=function(s){window.__triadAndroidBridge.postMessage(s);};}\n" + triadJs;
                     view.evaluateJavascript(shim, null);
                 }
             }
